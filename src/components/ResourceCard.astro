@@ -1,25 +1,21 @@
 ---
-import { resourceHref, type ResourceType, typeMeta } from '../lib/resources';
+import { type TypedResource, typeMeta } from '../lib/resources';
 
 interface Props {
-  entry: {
-    id: string;
-    type: ResourceType;
-    data: {
-      title: string;
-      description: string;
-      category: string;
-      tags: string[];
-      author: string;
-      updatedAt: Date;
-      featured: boolean;
-    };
-  };
+  entry: TypedResource;
 }
 
 const { entry } = Astro.props;
 const meta = typeMeta[entry.type];
-const searchText = [entry.data.title, entry.data.description, entry.data.category, ...entry.data.tags]
+const resourceKey = `${entry.type}/${entry.slug}`;
+const searchText = [
+  entry.data.title,
+  entry.data.description,
+  entry.data.category,
+  entry.data.whenToUse ?? '',
+  ...(entry.data.worksWith ?? []),
+  ...entry.data.tags,
+]
   .join(' ')
   .toLowerCase();
 ---
@@ -27,27 +23,57 @@ const searchText = [entry.data.title, entry.data.description, entry.data.categor
 <article
   class="resource-card"
   data-resource-card
+  data-resource-key={resourceKey}
   data-type={entry.type}
   data-category={entry.data.category}
+  data-featured={entry.data.featured ? 'true' : 'false'}
+  data-updated={entry.data.updatedAt.getTime()}
   data-search={searchText}
 >
-  <a class="card-link" href={resourceHref(entry.type, entry.id)} aria-label={`查看 ${entry.data.title}`}>
+  <div class="card-surface">
     <div class="card-topline">
       <span class={`type-mark type-${entry.type}`} aria-hidden="true">{meta.mark}</span>
       <span class="type-label">{meta.singular}</span>
       {entry.data.featured && <span class="featured-label">精选</span>}
-      <svg class="card-arrow" viewBox="0 0 20 20" aria-hidden="true"><path d="m7 14 7-7M8 7h6v6" /></svg>
+      <div class="card-topline-actions">
+        <button
+          type="button"
+          class="bookmark-btn"
+          data-bookmark-btn={resourceKey}
+          aria-label={`收藏 ${entry.data.title}`}
+          aria-pressed="false"
+          title="收藏"
+        >
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <path d="M5.5 3.5h9a1 1 0 0 1 1 1v12.2l-5.5-3.4-5.5 3.4V4.5a1 1 0 0 1 1-1Z"></path>
+          </svg>
+        </button>
+        <svg class="card-arrow" viewBox="0 0 20 20" aria-hidden="true">
+          <path d="m7 14 7-7M8 7h6v6"></path>
+        </svg>
+      </div>
     </div>
-    <h2>{entry.data.title}</h2>
+
+    <h2>
+      <a class="card-primary-link" href={entry.href}>
+        {entry.data.title}
+      </a>
+    </h2>
     <p>{entry.data.description}</p>
+
     <div class="tag-row">
-      {entry.data.tags.slice(0, 3).map((tag) => <span>#{tag}</span>)}
+      {entry.data.tags.slice(0, 3).map((tag) => (
+        <button type="button" class="tag-chip" data-tag-trigger={tag}>
+          #{tag}
+        </button>
+      ))}
     </div>
+
     <div class="card-meta">
-      <span>{entry.data.author}</span>
+      <span>{entry.data.category} · 约 {entry.readingMinutes} 分钟</span>
       <time datetime={entry.data.updatedAt.toISOString()}>
         {entry.data.updatedAt.toLocaleDateString('zh-CN', { year: 'numeric', month: 'short' })}
       </time>
     </div>
-  </a>
+  </div>
 </article>

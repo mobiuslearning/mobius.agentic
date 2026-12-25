@@ -1,27 +1,40 @@
 ---
 import ResourceCard from './ResourceCard.astro';
-import type { ResourceType } from '../lib/resources';
+import type { ResourceType, TypedResource } from '../lib/resources';
 
 interface Props {
-  resources: Array<any>;
+  resources: TypedResource[];
   initialType?: ResourceType | 'all';
   showTypeFilters?: boolean;
 }
 
 const { resources, initialType = 'all', showTypeFilters = true } = Astro.props;
-const categories = [...new Set(resources.map((item) => item.data.category))].sort();
+const categories = [...new Set(resources.map((item) => item.data.category))].sort((a, b) =>
+  a.localeCompare(b, 'zh-CN'),
+);
 ---
 
 <section class="library" data-resource-library data-initial-type={initialType}>
   <div class="library-tools">
     <label class="search-box">
-      <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5" /><path d="m13 13 4 4" /></svg>
+      <svg viewBox="0 0 20 20" aria-hidden="true">
+        <circle cx="9" cy="9" r="5.5"></circle>
+        <path d="m13 13 4 4"></path>
+      </svg>
       <span class="sr-only">搜索资源</span>
-      <input type="search" placeholder="搜索标题、描述或标签…" autocomplete="off" data-search-input />
-      <kbd>⌘ K</kbd>
+      <input
+        type="search"
+        placeholder="搜索标题、描述、适用场景或标签…"
+        autocomplete="off"
+        data-search-input
+      />
+      <button type="button" class="search-clear" data-search-clear aria-label="清空搜索" hidden>
+        ×
+      </button>
     </label>
+
     {showTypeFilters && (
-      <div class="filter-group" aria-label="按类型筛选">
+      <div class="filter-group" role="tablist" aria-label="按类型筛选">
         <button class="filter-button is-active" type="button" data-type-filter="all">全部</button>
         <button class="filter-button" type="button" data-type-filter="skills">Skills</button>
         <button class="filter-button" type="button" data-type-filter="prompts">Prompts</button>
@@ -31,60 +44,238 @@ const categories = [...new Set(resources.map((item) => item.data.category))].sor
     )}
   </div>
 
-  <div class="category-filters" aria-label="按分类筛选">
-    <button class="category-button is-active" type="button" data-category-filter="all">全部分类</button>
-    {categories.map((category) => (
-      <button class="category-button" type="button" data-category-filter={category}>{category}</button>
-    ))}
+  <div class="library-subbar">
+    <div class="category-filters" aria-label="按分类筛选">
+      <button class="category-button is-active" type="button" data-category-filter="all">
+        全部分类
+      </button>
+      {categories.map((category) => (
+        <button class="category-button" type="button" data-category-filter={category}>
+          {category}
+        </button>
+      ))}
+    </div>
+
+    <div class="library-toggles">
+      <button type="button" class="toggle-pill" data-featured-toggle aria-pressed="false">
+        只看精选
+      </button>
+      <button type="button" class="toggle-pill" data-saved-toggle aria-pressed="false">
+        已收藏 <span class="saved-count" data-saved-count>0</span>
+      </button>
+      <label class="sort-control">
+        <span class="sr-only">排序方式</span>
+        <select data-sort-select aria-label="排序方式">
+          <option value="latest">最新更新</option>
+          <option value="featured">精选优先</option>
+        </select>
+      </label>
+    </div>
   </div>
 
   <div class="results-line" aria-live="polite">
     <span data-result-count>{resources.length} 个资源</span>
     <span class="results-rule"></span>
+    <button type="button" class="results-reset" data-inline-reset hidden>重置筛选</button>
   </div>
 
-  <div class="resource-grid">
+  <div class="resource-grid" data-resource-grid>
     {resources.map((entry) => <ResourceCard entry={entry} />)}
   </div>
 
   <div class="empty-state" data-empty-state hidden>
     <span>∅</span>
-    <h2>没有找到匹配的内容</h2>
-    <p>换个关键词，或清除筛选条件再试试。</p>
+    <h2 data-empty-title>没有找到匹配的内容</h2>
+    <p data-empty-desc>换个关键词，或清除筛选条件再试试。</p>
     <button type="button" data-clear-filters>清除筛选</button>
   </div>
 </section>
 
 <script>
+  const BOOKMARK_KEY = 'mobius-bookmarks';
+
+  function getBookmarks(): Set<string> {
+    try {
+      const raw = localStorage.getItem(BOOKMARK_KEY);
+      return new Set(raw ? JSON.parse(raw) : []);
+    } catch {
+      return new Set();
+    }
+  }
+
+  function saveBookmarks(set: Set<string>) {
+    try {
+      localStorage.setItem(BOOKMARK_KEY, JSON.stringify([...set]));
+    } catch {}
+  }
+
   function initLibrary(root: HTMLElement) {
     const input = root.querySelector<HTMLInputElement>('[data-search-input]');
+    const clearInputBtn = root.querySelector<HTMLButtonElement>('[data-search-clear]');
+    const grid = root.querySelector<HTMLElement>('[data-resource-grid]');
     const cards = [...root.querySelectorAll<HTMLElement>('[data-resource-card]')];
     const count = root.querySelector<HTMLElement>('[data-result-count]');
     const empty = root.querySelector<HTMLElement>('[data-empty-state]');
+    const emptyTitle = root.querySelector<HTMLElement>('[data-empty-title]');
+    const emptyDesc = root.querySelector<HTMLElement>('[data-empty-desc]');
+    const inlineReset = root.querySelector<HTMLButtonElement>('[data-inline-reset]');
     const typeButtons = [...root.querySelectorAll<HTMLButtonElement>('[data-type-filter]')];
     const categoryButtons = [...root.querySelectorAll<HTMLButtonElement>('[data-category-filter]')];
-    let type = root.dataset.initialType || 'all';
-    let category = 'all';
+    const featuredToggle = root.querySelector<HTMLButtonElement>('[data-featured-toggle]');
+    const savedToggle = root.querySelector<HTMLButtonElement>('[data-saved-toggle]');
+    const savedCountEl = root.querySelector<HTMLElement>('[data-saved-count]');
+    const sortSelect = root.querySelector<HTMLSelectElement>('[data-sort-select]');
 
-    const update = () => {
+    const defaultType = root.dataset.initialType || 'all';
+    const params = new URLSearchParams(window.location.search);
+
+    let type = params.get('type') || defaultType;
+    if (defaultType !== 'all') type = defaultType;
+    let category = params.get('category') || 'all';
+    let onlyFeatured = params.get('featured') === '1';
+    let onlySaved = params.get('saved') === '1';
+    let sortMode = params.get('sort') === 'featured' ? 'featured' : 'latest';
+    if (input && params.get('q')) input.value = params.get('q') || '';
+    if (sortSelect) sortSelect.value = sortMode;
+
+    const bookmarks = getBookmarks();
+
+    const syncBookmarkUI = () => {
+      root.querySelectorAll<HTMLButtonElement>('[data-bookmark-btn]').forEach((btn) => {
+        const key = btn.dataset.bookmarkBtn || '';
+        const active = bookmarks.has(key);
+        btn.classList.toggle('is-saved', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        btn.title = active ? '取消收藏' : '收藏';
+      });
+      if (savedCountEl) {
+        const visibleSavedCount = cards.filter((card) =>
+          bookmarks.has(card.dataset.resourceKey || ''),
+        ).length;
+        savedCountEl.textContent = String(visibleSavedCount);
+      }
+    };
+
+    const syncUrl = () => {
+      const next = new URLSearchParams();
+      const q = input?.value.trim() || '';
+      if (q) next.set('q', q);
+      if (defaultType === 'all' && type !== 'all') next.set('type', type);
+      if (category !== 'all') next.set('category', category);
+      if (onlyFeatured) next.set('featured', '1');
+      if (onlySaved) next.set('saved', '1');
+      if (sortMode !== 'latest') next.set('sort', sortMode);
+
+      const queryString = next.toString();
+      const newUrl = queryString ? `${window.location.pathname}?${queryString}` : window.location.pathname;
+      window.history.replaceState(null, '', newUrl);
+    };
+
+    const updateAvailableCategories = () => {
+      const available = new Set<string>();
+      cards.forEach((card) => {
+        if (type === 'all' || card.dataset.type === type) {
+          if (card.dataset.category) available.add(card.dataset.category);
+        }
+      });
+
+      if (category !== 'all' && !available.has(category)) {
+        category = 'all';
+      }
+
+      categoryButtons.forEach((btn) => {
+        const val = btn.dataset.categoryFilter || 'all';
+        if (val !== 'all') {
+          btn.hidden = !available.has(val);
+        }
+        btn.classList.toggle('is-active', val === category);
+      });
+    };
+
+    const sortCards = () => {
+      if (!grid) return;
+      const sorted = [...cards].sort((a, b) => {
+        if (sortMode === 'featured') {
+          const fa = a.dataset.featured === 'true' ? 1 : 0;
+          const fb = b.dataset.featured === 'true' ? 1 : 0;
+          if (fa !== fb) return fb - fa;
+        }
+        return Number(b.dataset.updated || 0) - Number(a.dataset.updated || 0);
+      });
+      sorted.forEach((card) => grid.appendChild(card));
+    };
+
+    const update = (shouldSyncUrl = true) => {
+      updateAvailableCategories();
+      sortCards();
+
       const query = input?.value.trim().toLowerCase() || '';
+      if (clearInputBtn) clearInputBtn.hidden = query.length === 0;
+
+      typeButtons.forEach((item) =>
+        item.classList.toggle('is-active', item.dataset.typeFilter === type),
+      );
+      if (featuredToggle) {
+        featuredToggle.classList.toggle('is-active', onlyFeatured);
+        featuredToggle.setAttribute('aria-pressed', onlyFeatured ? 'true' : 'false');
+      }
+      if (savedToggle) {
+        savedToggle.classList.toggle('is-active', onlySaved);
+        savedToggle.setAttribute('aria-pressed', onlySaved ? 'true' : 'false');
+      }
+
       let visible = 0;
       cards.forEach((card) => {
+        const key = card.dataset.resourceKey || '';
         const matches =
           (type === 'all' || card.dataset.type === type) &&
           (category === 'all' || card.dataset.category === category) &&
+          (!onlyFeatured || card.dataset.featured === 'true') &&
+          (!onlySaved || bookmarks.has(key)) &&
           (!query || card.dataset.search?.includes(query));
         card.hidden = !matches;
         if (matches) visible += 1;
       });
+
+      const hasFilters =
+        query.length > 0 ||
+        (defaultType === 'all' && type !== 'all') ||
+        category !== 'all' ||
+        onlyFeatured ||
+        onlySaved;
+
       if (count) count.textContent = `${visible} 个资源`;
-      if (empty) empty.hidden = visible > 0;
+      if (inlineReset) inlineReset.hidden = !hasFilters;
+      if (empty) {
+        empty.hidden = visible > 0;
+        if (visible === 0 && emptyTitle && emptyDesc) {
+          if (onlySaved && bookmarks.size === 0) {
+            emptyTitle.textContent = '收藏夹还是空的';
+            emptyDesc.textContent = '点击任意卡片或详情页的书签图标，把常用资源留在手边。';
+          } else {
+            emptyTitle.textContent = '没有找到匹配的内容';
+            emptyDesc.textContent = '换个关键词，或清除筛选条件再试试。';
+          }
+        }
+      }
+
+      if (shouldSyncUrl) syncUrl();
+    };
+
+    const resetAll = () => {
+      type = defaultType;
+      category = 'all';
+      onlyFeatured = false;
+      onlySaved = false;
+      sortMode = 'latest';
+      if (input) input.value = '';
+      if (sortSelect) sortSelect.value = 'latest';
+      update();
     };
 
     typeButtons.forEach((button) => {
       button.addEventListener('click', () => {
         type = button.dataset.typeFilter || 'all';
-        typeButtons.forEach((item) => item.classList.toggle('is-active', item === button));
         update();
       });
     });
@@ -92,28 +283,69 @@ const categories = [...new Set(resources.map((item) => item.data.category))].sor
     categoryButtons.forEach((button) => {
       button.addEventListener('click', () => {
         category = button.dataset.categoryFilter || 'all';
-        categoryButtons.forEach((item) => item.classList.toggle('is-active', item === button));
         update();
       });
     });
 
-    input?.addEventListener('input', update);
-    root.querySelector('[data-clear-filters]')?.addEventListener('click', () => {
-      type = root.dataset.initialType || 'all';
-      category = 'all';
-      if (input) input.value = '';
-      typeButtons.forEach((item) => item.classList.toggle('is-active', item.dataset.typeFilter === type));
-      categoryButtons.forEach((item) => item.classList.toggle('is-active', item.dataset.categoryFilter === 'all'));
+    featuredToggle?.addEventListener('click', () => {
+      onlyFeatured = !onlyFeatured;
       update();
     });
 
-    document.addEventListener('keydown', (event) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        input?.focus();
-      }
+    savedToggle?.addEventListener('click', () => {
+      onlySaved = !onlySaved;
+      update();
     });
-    update();
+
+    sortSelect?.addEventListener('change', () => {
+      sortMode = sortSelect.value === 'featured' ? 'featured' : 'latest';
+      update();
+    });
+
+    input?.addEventListener('input', () => update());
+    clearInputBtn?.addEventListener('click', () => {
+      if (input) {
+        input.value = '';
+        input.focus();
+      }
+      update();
+    });
+
+    root.querySelector('[data-clear-filters]')?.addEventListener('click', resetAll);
+    inlineReset?.addEventListener('click', resetAll);
+
+    // Tag clicks inside cards filter immediately
+    root.querySelectorAll<HTMLButtonElement>('[data-tag-trigger]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tag = btn.dataset.tagTrigger || '';
+        if (input) {
+          input.value = tag;
+          update();
+          root.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      });
+    });
+
+    // Bookmark clicks inside cards
+    root.querySelectorAll<HTMLButtonElement>('[data-bookmark-btn]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.bookmarkBtn || '';
+        if (!key) return;
+        if (bookmarks.has(key)) {
+          bookmarks.delete(key);
+          (window as any).showToast?.('已取消收藏');
+        } else {
+          bookmarks.add(key);
+          (window as any).showToast?.('已加入收藏夹');
+        }
+        saveBookmarks(bookmarks);
+        syncBookmarkUI();
+        if (onlySaved) update();
+      });
+    });
+
+    syncBookmarkUI();
+    update(false);
   }
 
   document.querySelectorAll<HTMLElement>('[data-resource-library]').forEach(initLibrary);

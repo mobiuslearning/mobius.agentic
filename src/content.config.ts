@@ -11,6 +11,8 @@ const resourceSchema = z.object({
   featured: z.boolean().default(false),
   updatedAt: z.coerce.date(),
   source: z.url().optional(),
+  whenToUse: z.string().optional(),
+  worksWith: z.array(z.string()).default([]),
 });
 
 const skills = defineCollection({

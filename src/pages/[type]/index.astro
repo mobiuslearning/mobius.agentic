@@ -1,8 +1,7 @@
 ---
-import { getCollection } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import ResourceGrid from '../../components/ResourceGrid.astro';
-import { resourceTypes, typeMeta, type ResourceType } from '../../lib/resources';
+import { getResourcesByType, resourceTypes, typeMeta, type ResourceType } from '../../lib/resources';
 
 export function getStaticPaths() {
   return resourceTypes.map((type) => ({ params: { type } }));
@@ -10,9 +9,7 @@ export function getStaticPaths() {
 
 const type = Astro.params.type as ResourceType;
 const meta = typeMeta[type];
-const resources = (await getCollection(type))
-  .map((entry) => ({ ...entry, type }))
-  .sort((a, b) => b.data.updatedAt.getTime() - a.data.updatedAt.getTime());
+const resources = await getResourcesByType(type);
 ---
 
 <BaseLayout title={`${meta.label} · Agentic`} description={meta.description}>
@@ -23,7 +20,7 @@ const resources = (await getCollection(type))
       <div>
         <div class="eyebrow"><span></span> AGENTIC / {meta.label.toUpperCase()}</div>
         <h1>{meta.label}</h1>
-        <p>{meta.description}</p>
+        <p>{meta.description} — {meta.actionHint}</p>
       </div>
       <strong>{resources.length.toString().padStart(2, '0')}</strong>
     </div>
