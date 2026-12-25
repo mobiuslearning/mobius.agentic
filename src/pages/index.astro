@@ -4,17 +4,32 @@ import ResourceGrid from '../components/ResourceGrid.astro';
 import { getAllResources, resourceTypes, typeMeta } from '../lib/resources';
 
 const resources = await getAllResources();
-const counts = Object.fromEntries(resourceTypes.map((type) => [type, resources.filter((item) => item.type === type).length]));
+const counts = Object.fromEntries(
+  resourceTypes.map((type) => [type, resources.filter((item) => item.type === type).length]),
+);
+const featuredCount = resources.filter((item) => item.data.featured).length;
 ---
 
 <BaseLayout>
   <section class="hero shell">
     <div class="eyebrow"><span></span> CURATED AGENTIC LIBRARY</div>
     <h1>让好方法，<br /><em>可以被重复使用。</em></h1>
-    <p class="hero-copy">我在这里整理经过实践的 Skills、Prompts、工作流与审美判断。少一点概念，多一点可以直接拿走的东西。</p>
+    <div class="hero-aside">
+      <p class="hero-copy">
+        我在这里整理经过实践的 Skills、Prompts、工作流与审美判断。少一点概念，多一点可以直接拿走、改一改就能用上的东西。
+      </p>
+      <div class="hero-meta-row">
+        <span>共收录 <strong>{resources.length}</strong> 份实践资产（{featuredCount} 份精选）</span>
+        <span class="meta-sep" aria-hidden="true">·</span>
+        <button type="button" class="hero-cmd-link" data-open-cmd>按 ⌘K 快速检索</button>
+        <span class="meta-sep" aria-hidden="true">·</span>
+        <a href="/about">如何使用</a>
+      </div>
+    </div>
+
     <div class="type-overview" aria-label="资源分类">
       {resourceTypes.map((type, index) => (
-        <a href={`/${type}`}>
+        <a href={`/${type}`} class={`overview-card overview-${type}`}>
           <span class="overview-index">0{index + 1}</span>
           <strong>{typeMeta[type].label}</strong>
           <span class="overview-description">{typeMeta[type].description}</span>

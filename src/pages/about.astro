@@ -1,0 +1,90 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getAllResources, resourceTypes, typeMeta } from '../lib/resources';
+
+const resources = await getAllResources();
+const counts = Object.fromEntries(
+  resourceTypes.map((type) => [type, resources.filter((item) => item.type === type).length]),
+);
+---
+
+<BaseLayout
+  title="关于与用法 · Mobius Agentic"
+  description="了解如何使用 Mobius Agentic 中的 Skills、Prompts、工作流、Taste，以及 JSON 索引和 RSS 订阅。"
+>
+  <section class="about-page shell">
+    <a class="breadcrumb" href="/">← 返回全部资源</a>
+
+    <header class="about-header">
+      <div class="eyebrow"><span></span> ABOUT &amp; HOW TO USE</div>
+      <h1>把一次好实践，<br /><em>沉淀成可复用的资产。</em></h1>
+      <p>
+        Mobius Agentic 是一个持续整理的纯静态 Agentic 资源库。这里不堆砌泛泛的概念清单，只保留真正经过实践、可以复制、下载并直接接入日常工作流的方法。
+      </p>
+    </header>
+
+    <div class="about-grid">
+      <section class="about-block">
+        <h2>四类资产怎么用</h2>
+        <div class="guide-list">
+          {resourceTypes.map((type, idx) => (
+            <div class="guide-item">
+              <span class={`type-mark type-${type}`}>{typeMeta[type].mark}</span>
+              <div>
+                <div class="guide-item-head">
+                  <a href={`/${type}`}><strong>{typeMeta[type].label}</strong></a>
+                  <span>0{idx + 1} · {counts[type]} 份</span>
+                </div>
+                <p>{typeMeta[type].description}。{typeMeta[type].actionHint}。</p>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section class="about-block">
+        <h2>高频快捷方式</h2>
+        <ul class="about-list">
+          <li>
+            <strong>全局检索</strong>：在任意页面按 <kbd>⌘K</kbd>（Windows 按 <kbd>Ctrl+K</kbd>）或直接按 <kbd>/</kbd>，即可用键盘检索并跳转到任意资源。
+          </li>
+          <li>
+            <strong>带走即用</strong>：详情页支持<strong>复制 Markdown 原文</strong>、<strong>下载 .md 文件</strong>，以及每个代码块的独立复制。
+          </li>
+          <li>
+            <strong>Prompt 变量填充</strong>：包含占位符（如 <code>[在这里粘贴背景]</code>）的 Prompt 会自动提供在线变量填充区，填完一键复制成品。
+          </li>
+          <li>
+            <strong>本地收藏夹</strong>：点击任意卡片或详情页的书签图标即可保存在浏览器本地，无需登录。
+          </li>
+        </ul>
+      </section>
+
+      <section class="about-block">
+        <h2>给 Agent 与订阅者的开放接口</h2>
+        <p>
+          本站完全静态构建，同时提供面向机器和阅读器的标准端点，方便你的 AI Agent、脚本或 RSS 阅读器直接读取：
+        </p>
+        <div class="endpoint-cards">
+          <a class="endpoint-card" href="/index.json">
+            <code>GET /index.json</code>
+            <span>包含全部资源元数据与完整 Markdown 正文的 JSON 索引</span>
+          </a>
+          <a class="endpoint-card" href="/rss.xml">
+            <code>GET /rss.xml</code>
+            <span>标准 RSS 2.0 订阅源，随时跟进新增与更新内容</span>
+          </a>
+        </div>
+      </section>
+
+      <section class="about-block">
+        <h2>收录标准</h2>
+        <ol class="about-list">
+          <li><strong>可操作</strong>：读完就能知道下一步怎么用，而不是停留在抽象口号。</li>
+          <li><strong>克制清晰</strong>：去掉套话和装饰，把注意力留给真正影响结果的判断。</li>
+          <li><strong>长期有效</strong>：优先沉淀跨模型、跨工具依然成立的思维结构与协作规范。</li>
+        </ol>
+      </section>
+    </div>
+  </section>
+</BaseLayout>

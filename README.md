@@ -38,12 +38,14 @@ author: Mobius
 featured: false
 updatedAt: 2026-09-07
 source: https://example.com # 可选，转载内容建议填写
+whenToUse: 什么时候适合拿来用 # 可选，会在详情页展示
+worksWith: [Claude, Cursor, 通用] # 可选，适用工具标签
 ---
 
 这里开始写 Markdown 正文。
 ```
 
-保存后，首页、分类页、搜索和详情页都会自动更新。`featured: true` 会在卡片上显示“精选”。
+保存后，首页、分类页、全局检索（`⌘K`）、详情页以及 `/rss.xml`、`/index.json` 都会自动更新。`featured: true` 会在卡片上显示“精选”。
 
 ## 部署
 
